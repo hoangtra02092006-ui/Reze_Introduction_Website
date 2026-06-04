@@ -1,0 +1,19 @@
+{
+  "name": "reze-3d-website",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Scroll-driven 3D storytelling website introducing Reze from Chainsaw Man.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "gsap": "^3.12.5",
+    "three": "^0.169.0"
+  },
+  "devDependencies": {
+    "vite": "^5.4.0"
+  }
+}

@@ -1,0 +1,612 @@
+/* ============================================================================
+   REZE — Dark & Cinematic
+   Palette, typography, loader, fixed 3D canvas, atmosphere overlays, and the
+   scrolling narrative sections. Accent shifts cold-teal → orange-red at the
+   transition via the `body.form-bomb` flip.
+   ========================================================================== */
+
+:root {
+  --bg: #0a0a0c;          /* used by loader + the dark end-beat fade */
+
+  /* HUMAN / daytime is the default: bright background → dark text. */
+  --text: #1a1a1a;
+  --text-dim: #57626d;
+
+  /* Accent crossfades by transitioning the individual properties that use it. */
+  --accent: #2f8fa0;          /* human: cold teal-blue (darkened for light bg) */
+  --accent-soft: rgba(47, 143, 160, 0.16);
+  --accent-glow: rgba(95, 184, 196, 0.45);
+
+  --font-display: 'Bodoni Moda', Georgia, serif;
+  --font-impact: 'Oswald', 'Arial Narrow', sans-serif;
+  --font-body: 'Spectral', Georgia, serif;
+
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Bomb form — dark background → light text, warmer explosive accent. */
+body.form-bomb {
+  --text: #e8e6e0;
+  --text-dim: #9a988f;
+  --accent: #ff5a36;
+  --accent-soft: rgba(255, 90, 54, 0.16);
+  --accent-glow: rgba(255, 90, 54, 0.45);
+}
+
+/* Ease the text-color flip as the palette drops from bright day to bomb dark. */
+.hero__title,
+.hero__subtitle,
+.story__heading,
+.story__body,
+.transition__text,
+.arc__text,
+.ending__question,
+.ending__footer {
+  transition: color 0.7s var(--ease), text-shadow 0.7s var(--ease);
+}
+
+/* --------------------------------------------------------------- reset */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  scroll-behavior: auto; /* scroll is driven; never smooth-jump */
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-weight: 300;
+  line-height: 1.65;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* ------------------------------------------------------------ loader */
+.loader {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+}
+
+.loader__inner {
+  width: min(280px, 70vw);
+  text-align: center;
+}
+
+.loader__label {
+  font-family: var(--font-impact);
+  font-weight: 300;
+  letter-spacing: 0.55em;
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  margin-bottom: 1.2rem;
+  text-indent: 0.55em;
+}
+
+.loader__bar {
+  height: 1px;
+  width: 100%;
+  background: rgba(232, 230, 224, 0.12);
+  overflow: hidden;
+}
+
+.loader__fill {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.25s var(--ease);
+  box-shadow: 0 0 12px var(--accent-glow);
+}
+
+.loader__pct {
+  margin-top: 1rem;
+  font-family: var(--font-impact);
+  font-weight: 300;
+  letter-spacing: 0.2em;
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+
+/* -------------------------------------------------- fixed 3D background */
+.scene-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  z-index: 1;
+  display: block;
+}
+
+/* ---------------------------------------------------- atmosphere layers */
+.atmosphere {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* Soft overcast-daylight wash for the human sections — a dusty lavender-gray
+   that echoes Reze's hair. Three stacked layers:
+     1. a soft radial light behind the model (gently spotlights the figure),
+     2. a faint grounding shadow beneath it (so it isn't floating),
+     3. a vertical lavender tint (lighter top → deeper base).
+   Opacity is driven by JS (1 = human, 0 = bomb). */
+.atmosphere__day {
+  position: absolute;
+  inset: 0;
+  opacity: 0; /* set by ScrollController._applyPalette */
+  background:
+    radial-gradient(60% 52% at 50% 40%, rgba(214, 208, 222, 0.55) 0%, rgba(214, 208, 222, 0) 62%),
+    radial-gradient(42% 13% at 50% 84%, rgba(48, 40, 58, 0.34) 0%, rgba(48, 40, 58, 0) 72%),
+    linear-gradient(
+      180deg,
+      rgba(196, 188, 201, 0.5) 0%,
+      rgba(168, 159, 176, 0) 44%,
+      rgba(138, 128, 152, 0.45) 100%
+    );
+}
+
+/* Cinematic vignette — darkens the frame edges. Eased way back for the bright
+   human sections; ramps to full strength on the bomb form. */
+.atmosphere__vignette {
+  position: absolute;
+  inset: 0;
+  opacity: 0.42; /* grounds the figure with a gentle edge falloff in daylight */
+  transition: opacity 0.9s var(--ease);
+  background: radial-gradient(
+    ellipse at center,
+    transparent 38%,
+    rgba(5, 5, 7, 0.55) 78%,
+    rgba(3, 3, 4, 0.92) 100%
+  );
+}
+body.form-bomb .atmosphere__vignette {
+  opacity: 1;
+}
+
+/* Film grain — tiny tiled SVG noise, animated for a subtle shimmer. */
+.atmosphere__grain {
+  position: absolute;
+  inset: -50%;
+  width: 200%;
+  height: 200%;
+  opacity: 0.025; /* subtle for the human sections */
+  transition: opacity 0.9s var(--ease);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: grain 0.6s steps(2) infinite;
+  will-change: transform;
+}
+body.form-bomb .atmosphere__grain {
+  opacity: 0.06; /* heavier grain for the dark bomb form */
+}
+
+@keyframes grain {
+  0% { transform: translate(0, 0); }
+  50% { transform: translate(-3%, 2%); }
+  100% { transform: translate(2%, -1%); }
+}
+
+/* Transition flash — white/accent bloom as the cord is pulled. */
+.atmosphere__flash {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 245, 235, 0.95) 0%,
+    var(--accent-glow) 35%,
+    transparent 75%
+  );
+  mix-blend-mode: screen;
+}
+
+/* Black fade for the dimming end beats (created in JS). */
+.fade-black {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: var(--bg);
+}
+
+/* ----------------------------------------------------- scrolling content */
+.content {
+  position: relative;
+  z-index: 3;
+}
+
+.panel {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  padding: clamp(1.5rem, 6vw, 7rem);
+}
+
+/* HERO ----------------------------------------------------------------- */
+.hero {
+  justify-content: center;
+  text-align: center;
+}
+
+.hero__title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(4rem, 22vw, 16rem);
+  letter-spacing: 0.04em;
+  line-height: 0.9;
+  text-shadow: 0 1px 2px rgba(80, 100, 120, 0.18); /* soft, daytime */
+}
+body.form-bomb .hero__title {
+  text-shadow: 0 0 60px rgba(0, 0, 0, 0.6);
+}
+
+.hero__subtitle {
+  font-family: var(--font-impact);
+  font-weight: 300;
+  text-transform: uppercase;
+  letter-spacing: 0.42em;
+  font-size: clamp(0.7rem, 2.2vw, 1rem);
+  color: var(--text-dim);
+  margin-top: 1.4rem;
+  text-indent: 0.42em;
+}
+
+/* STORY SECTIONS ------------------------------------------------------- */
+.story.align-left {
+  justify-content: flex-start;
+}
+.story.align-right {
+  justify-content: flex-end;
+}
+
+.story__text {
+  max-width: min(34rem, 88vw);
+}
+
+.story.align-right .story__text {
+  text-align: right;
+}
+
+.story__label {
+  display: inline-block;
+  font-family: var(--font-impact);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.34em;
+  font-size: 0.7rem;
+  color: var(--accent);
+  transition: color 1.2s var(--ease);
+  margin-bottom: 1.4rem;
+  padding-left: 0.1em;
+}
+
+.story.align-right .story__label::after,
+.story__label::before {
+  content: '';
+}
+
+.story__heading {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(2.2rem, 6vw, 4.5rem);
+  line-height: 1.02;
+  letter-spacing: 0.01em;
+  margin-bottom: 1.6rem;
+  text-shadow: 0 1px 2px rgba(80, 100, 120, 0.16); /* soft, daytime */
+}
+body.form-bomb .story__heading {
+  text-shadow: 0 2px 40px rgba(0, 0, 0, 0.7);
+}
+
+.story__body {
+  font-size: clamp(1.05rem, 2.2vw, 1.3rem);
+  color: var(--text);
+  max-width: 32rem;
+}
+.story.align-right .story__body {
+  margin-left: auto;
+}
+
+/* TRANSITION ----------------------------------------------------------- */
+.transition {
+  justify-content: center;
+  text-align: center;
+  min-height: 130vh; /* a longer beat to scrub the swap through */
+}
+
+.transition__text {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 400;
+  font-size: clamp(2.4rem, 9vw, 7rem);
+  letter-spacing: 0.01em;
+  color: var(--text);
+  text-shadow: 0 0 50px var(--accent-glow);
+  transition: text-shadow 1s var(--ease);
+}
+
+/* CHAPTER ARC TIMELINE -------------------------------------------------- */
+.arc {
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-height: auto;
+  padding-block: clamp(8rem, 18vw, 14rem);
+}
+
+.arc__head {
+  text-align: center;
+  margin-bottom: clamp(3rem, 8vw, 5rem);
+}
+
+.arc__list {
+  list-style: none;
+  position: relative;
+  width: min(40rem, 90vw);
+  padding-left: 2rem;
+}
+
+/* The vertical spine of the timeline. */
+.arc__list::before {
+  content: '';
+  position: absolute;
+  left: 0.32rem;
+  top: 0.4rem;
+  bottom: 0.4rem;
+  width: 1px;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    var(--accent-glow),
+    transparent
+  );
+}
+
+.arc__beat {
+  position: relative;
+  padding: 0 0 clamp(2.4rem, 5vw, 3.6rem) 1.8rem;
+}
+.arc__beat:last-child {
+  padding-bottom: 0;
+}
+
+/* Node dot on the spine. */
+.arc__beat::before {
+  content: '';
+  position: absolute;
+  left: -1.74rem;
+  top: 0.5rem;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 14px var(--accent-glow);
+  transition: background 1s var(--ease), box-shadow 1s var(--ease);
+}
+
+.arc__chapter {
+  display: block;
+  font-family: var(--font-impact);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  font-size: 0.82rem;
+  color: var(--accent);
+  transition: color 1s var(--ease);
+  margin-bottom: 0.5rem;
+}
+
+.arc__text {
+  font-size: clamp(0.98rem, 2vw, 1.15rem);
+  color: var(--text);
+}
+
+/* ENDING --------------------------------------------------------------- */
+.ending {
+  justify-content: center;
+  text-align: center;
+  min-height: 100vh;
+}
+
+.ending__inner {
+  max-width: min(44rem, 90vw);
+}
+
+.ending__question {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 400;
+  font-size: clamp(1.8rem, 5.5vw, 3.6rem);
+  line-height: 1.25;
+  color: var(--text);
+}
+
+.ending__footer {
+  margin-top: 3.5rem;
+  font-family: var(--font-impact);
+  font-weight: 300;
+  text-transform: uppercase;
+  letter-spacing: 0.4em;
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  text-indent: 0.4em;
+}
+
+/* ----------------------------------------------------- scroll hint */
+.scroll-hint {
+  position: fixed;
+  left: 50%;
+  bottom: 2.4rem;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8rem;
+  font-family: var(--font-impact);
+  font-weight: 300;
+  text-transform: uppercase;
+  letter-spacing: 0.34em;
+  font-size: 0.62rem;
+  color: var(--text-dim);
+  text-indent: 0.34em;
+}
+
+.scroll-hint__line {
+  width: 1px;
+  height: 42px;
+  background: linear-gradient(to bottom, var(--text-dim), transparent);
+  animation: hintPulse 2.2s var(--ease) infinite;
+  transform-origin: top;
+}
+
+@keyframes hintPulse {
+  0%, 100% { transform: scaleY(0.4); opacity: 0.4; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+
+/* ---------------------------------------------------- model error note */
+.model-error {
+  position: fixed;
+  left: 50%;
+  bottom: 1.4rem;
+  transform: translateX(-50%);
+  z-index: 999;
+  max-width: 90vw;
+  padding: 0.7rem 1.1rem;
+  background: rgba(20, 10, 8, 0.85);
+  border: 1px solid var(--accent-soft);
+  border-radius: 4px;
+  font-family: var(--font-impact);
+  font-weight: 300;
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+/* -------------------------------------------------- back-to-top button */
+.back-to-top {
+  position: fixed;
+  bottom: 2rem;
+  right: 2rem;
+  z-index: 50; /* above canvas/atmosphere/content */
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--text);
+  background: rgba(16, 14, 20, 0.55);
+  border: 1px solid rgba(232, 230, 224, 0.18);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  /* Hidden by default; revealed by the `is-visible` class. */
+  opacity: 0;
+  transform: translateY(12px) scale(0.85);
+  pointer-events: none;
+  transition: opacity 0.5s var(--ease), transform 0.5s var(--ease),
+    border-color 0.3s var(--ease), box-shadow 0.3s var(--ease),
+    background 0.3s var(--ease), color 0.3s var(--ease);
+}
+
+.back-to-top.is-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.back-to-top svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+
+.back-to-top:hover,
+.back-to-top:focus-visible {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: rgba(16, 14, 20, 0.7);
+  transform: translateY(0) scale(1.1);
+  box-shadow: 0 6px 26px var(--accent-glow);
+  outline: none;
+}
+
+/* Keep a visible focus ring for keyboard users. */
+.back-to-top:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* ---------------------------------------------------------- responsive */
+@media (max-width: 720px) {
+  .panel {
+    padding: 2rem 1.4rem;
+  }
+  /* On mobile, text goes full-width and centers so the smaller model breathes. */
+  .story.align-left,
+  .story.align-right {
+    justify-content: center;
+    align-items: flex-end; /* sit text lower so model reads above it */
+  }
+  .story__text,
+  .story.align-right .story__text {
+    text-align: left;
+    max-width: 100%;
+  }
+  .story.align-right .story__body {
+    margin-left: 0;
+  }
+  .hero__subtitle {
+    letter-spacing: 0.28em;
+  }
+  /* Comfortable tap target, tucked into the corner, clear of other UI. */
+  .back-to-top {
+    bottom: 1.4rem;
+    right: 1.4rem;
+    width: 48px;
+    height: 48px;
+  }
+}
+
+/* ------------------------------------------------ reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .atmosphere__grain {
+    animation: none;
+  }
+  .scroll-hint__line {
+    animation: none;
+    transform: scaleY(0.7);
+  }
+  /* Fade only — no slide/scale movement. */
+  .back-to-top {
+    transform: none;
+    transition: opacity 0.4s linear, color 0.3s linear, border-color 0.3s linear;
+  }
+  .back-to-top.is-visible {
+    transform: none;
+  }
+  .back-to-top:hover,
+  .back-to-top:focus-visible {
+    transform: none;
+  }
+}
